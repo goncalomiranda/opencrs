@@ -1,7 +1,9 @@
 """CLI for OpenCRS using Typer."""
 
 import os
+import shutil
 import sys
+from pathlib import Path
 from typing import Optional
 
 import typer
@@ -10,6 +12,8 @@ from dotenv import load_dotenv
 from opencrs import __version__
 from opencrs.config import LLMConfig
 from opencrs.llm import LLMClient
+from opencrs.scanners.base import ScannerError
+from opencrs.scanners.osv import OSVScanner
 
 app = typer.Typer(help="OpenCRS: AI-powered application security assessment CLI")
 
@@ -65,6 +69,14 @@ def doctor(verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose 
     if verbose:
         typer.echo(f"   - LLM_BASE_URL: {base_url}")
         typer.echo(f"   - LLM_MODEL: {model}")
+
+    typer.echo("\n   Checking OSV-Scanner availability...")
+    if shutil.which("osv-scanner"):
+        typer.echo("   ✓ OSV-Scanner is available")
+        checks_passed += 1
+    else:
+        typer.secho("   ✗ OSV-Scanner not found on PATH", fg="red")
+        checks_failed += 1
     
     # Check 2: Configuration loading
     typer.echo("\n2️⃣  Loading configuration...")
@@ -107,6 +119,28 @@ def doctor(verbose: bool = typer.Option(False, "--verbose", "-v", help="Verbose 
             fg="red",
         )
         raise typer.Exit(code=1)
+
+
+@app.command()
+def scan(
+    repo: Path = typer.Option(..., "--repo", help="Local repository directory to scan."),
+    output: Path = typer.Option(..., "--output", help="Path to save the scanner JSON response."),
+    timeout: float = typer.Option(
+        300.0, "--timeout", min=0.001, help="Scanner timeout in seconds."
+    ),
+) -> None:
+    """Scan repository dependencies with OSV-Scanner."""
+    try:
+        result = OSVScanner(timeout=timeout).scan(repo)
+        output.write_bytes(result.raw_json)
+    except (ScannerError, OSError, ValueError) as exc:
+        typer.secho(f"Scan failed: {exc}", fg="red", err=True)
+        raise typer.Exit(code=2) from exc
+
+    if result.has_findings:
+        typer.echo(f"Scan completed with findings. JSON saved to {output}")
+        raise typer.Exit(code=1)
+    typer.echo(f"Scan completed without findings. JSON saved to {output}")
 
 
 if __name__ == "__main__":

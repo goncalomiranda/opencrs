@@ -6,7 +6,7 @@ An open-source AI-powered application security assessment CLI.
 
 OpenCRS is a modular, provider-agnostic security assessment framework that leverages LLMs to help identify and analyze potential security vulnerabilities in applications.
 
-**Current Status:** Early-stage bootstrap (v0.1.0) — LLM connectivity and configuration only.
+**Current Status:** Early-stage bootstrap (v0.1.0) — LLM connectivity and dependency scanning.
 
 ## Features
 
@@ -14,6 +14,7 @@ OpenCRS is a modular, provider-agnostic security assessment framework that lever
 - 🤖 **LLM Integration**: OpenAI-compatible SDK support (NVIDIA NIM)
 - ⚙️ **Configuration Management**: Environment-based configuration with Pydantic
 - 🩺 **Doctor Command**: Verify configuration and LLM connectivity
+- 🔍 **Dependency Scanning**: Scan local repositories with OSV-Scanner v2
 - 🧪 **Testable**: Comprehensive unit tests with mocked LLM API
 
 ## Installation
@@ -22,6 +23,7 @@ OpenCRS is a modular, provider-agnostic security assessment framework that lever
 
 - Python 3.12+
 - [uv](https://github.com/astral-sh/uv) (fast Python package installer)
+- [OSV-Scanner v2](https://google.github.io/osv-scanner/installation/) installed and available on `PATH`
 
 ### Setup
 
@@ -36,7 +38,7 @@ OpenCRS is a modular, provider-agnostic security assessment framework that lever
    cp .env.example .env
    ```
 
-3. Add your NVIDIA API key to `.env`:
+3. For LLM connectivity and the doctor command, add your NVIDIA API key to `.env` (not needed for scanning):
    ```bash
    NVIDIA_API_KEY=your_nvidia_api_key_here
    ```
@@ -66,12 +68,13 @@ Output:
 ╰─────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ──────────────────────────────────────────────────────────╮
 │ doctor   Check configuration and LLM connectivity.                  │
+│ scan     Scan repository dependencies with OSV-Scanner.             │
 ╰─────────────────────────────────────────────────────────────────────╯
 ```
 
 ### Doctor Command
 
-The `doctor` command checks your configuration and verifies that the LLM API is reachable:
+The `doctor` command checks your configuration, OSV-Scanner availability on `PATH`, and LLM connectivity:
 
 ```bash
 uv run opencrs doctor
@@ -85,6 +88,9 @@ Output (success):
 1️⃣  Checking environment variables...
    ✓ NVIDIA_API_KEY is set
 
+   Checking OSV-Scanner availability...
+   ✓ OSV-Scanner is available
+
 2️⃣  Loading configuration...
    ✓ Configuration loaded successfully
 
@@ -92,7 +98,7 @@ Output (success):
    ✓ LLM responded: OK
 
 ==================================================
-✓ All 3 checks passed!
+✓ All 4 checks passed!
 ```
 
 #### Verbose Output
@@ -106,13 +112,32 @@ Shows:
 - LLM model name
 - Detailed connectivity test results
 
+### Scan a repository
+
+```bash
+uv run opencrs scan --repo ../document-intelligence-api --output findings.json
+```
+
+The command recursively scans local dependency files without installing or executing
+repository code. It disables transitive dependency resolution and does not run call
+analysis. OSV-Scanner normally queries online services for vulnerability information;
+the JSON report may contain dependency and vulnerability details. No LLM API key is
+required. The original JSON response is saved to the requested file, overwriting an
+existing file after a completed scan; the output directory must already exist.
+Root-level `findings*.json` reports are ignored by Git.
+
+Use `--timeout SECONDS` to set the scanner timeout (default: 300 seconds). The
+command exits with 0 for a completed scan without findings, 1 for a completed scan
+with findings, and 2 for an error, including when no packages were detected. Errors
+do not produce a new report. A scan without findings is not a guarantee of security.
+
 ## Configuration
 
 Configuration is managed via environment variables. Create a `.env` file or set these in your shell:
 
 | Variable | Default | Required | Description |
 |----------|---------|----------|-------------|
-| `NVIDIA_API_KEY` | — | Yes | Your NVIDIA API key for NIM authentication |
+| `NVIDIA_API_KEY` | — | For doctor | Your NVIDIA API key for NIM authentication |
 | `LLM_BASE_URL` | `https://integrate.api.nvidia.com/v1` | No | LLM API endpoint URL |
 | `LLM_MODEL` | `nvidia/nemotron-3.5-lightning-30b-a3b` | No | Model identifier to use |
 
@@ -144,11 +169,13 @@ opencrs/
 │   ├── __init__.py        # Package metadata
 │   ├── cli.py             # Typer CLI application
 │   ├── config.py          # Pydantic configuration
-│   └── llm.py             # LLM client and connectivity
+│   ├── llm.py             # LLM client and connectivity
+│   └── scanners/          # Scanner interface and OSV-Scanner adapter
 ├── tests/                 # Unit tests
 │   ├── test_cli.py
 │   ├── test_config.py
-│   └── test_llm.py
+│   ├── test_llm.py
+│   └── test_scanners.py
 ├── .env.example           # Environment variables template
 ├── .gitignore             # Git ignore rules
 ├── pyproject.toml         # Project metadata and dependencies
@@ -170,7 +197,7 @@ mypy src/
 
 ## Roadmap
 
-- [ ] Vulnerability scanning framework
+- [x] Vulnerability scanning framework
 - [ ] LangGraph workflow orchestration
 - [ ] Database layer for storing assessments
 - [ ] Web API and dashboard

@@ -27,8 +27,9 @@ class TestCLI:
 
     @mock.patch("opencrs.cli.LLMClient")
     @mock.patch("opencrs.cli.LLMConfig")
+    @mock.patch("opencrs.cli.shutil.which", return_value="/usr/bin/osv-scanner")
     def test_doctor_success(
-        self, mock_config: mock.Mock, mock_client: mock.Mock
+        self, mock_which: mock.Mock, mock_config: mock.Mock, mock_client: mock.Mock
     ) -> None:
         """Test doctor command success."""
         # Mock config loading
@@ -48,6 +49,7 @@ class TestCLI:
         
         assert result.exit_code == 0
         assert "✓" in result.stdout
+        mock_which.assert_called_once_with("osv-scanner")
 
     @mock.patch("opencrs.cli.LLMConfig")
     def test_doctor_missing_api_key(self, mock_config: mock.Mock) -> None:
@@ -88,8 +90,9 @@ class TestCLI:
 
     @mock.patch("opencrs.cli.LLMClient")
     @mock.patch("opencrs.cli.LLMConfig")
+    @mock.patch("opencrs.cli.shutil.which", return_value="/usr/bin/osv-scanner")
     def test_doctor_verbose(
-        self, mock_config: mock.Mock, mock_client: mock.Mock
+        self, mock_which: mock.Mock, mock_config: mock.Mock, mock_client: mock.Mock
     ) -> None:
         """Test doctor command with verbose flag."""
         # Mock config loading
@@ -109,3 +112,16 @@ class TestCLI:
         
         assert result.exit_code == 0
         assert "LLM_BASE_URL" in result.stdout or "✓" in result.stdout
+
+    @mock.patch("opencrs.cli.LLMClient")
+    @mock.patch("opencrs.cli.LLMConfig")
+    @mock.patch("opencrs.cli.shutil.which", return_value=None)
+    def test_doctor_missing_scanner(
+        self, mock_which: mock.Mock, mock_config: mock.Mock, mock_client: mock.Mock
+    ) -> None:
+        mock_client.return_value.test_connectivity.return_value = "OK"
+        with mock.patch.dict(os.environ, {"NVIDIA_API_KEY": "test-key"}):
+            result = runner.invoke(app, ["doctor"])
+        assert result.exit_code == 1
+        assert "OSV-Scanner not found" in result.stdout
+        assert "LLM responded" in result.stdout
