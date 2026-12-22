@@ -1,10 +1,10 @@
 """OSV-Scanner v2 CLI integration."""
 
-import json
 import math
 import subprocess
 from pathlib import Path
 
+from opencrs.sarif import SarifError, parse_sarif
 from opencrs.scanners.base import NoPackagesError, Scanner, ScannerError, ScanResult
 
 
@@ -27,7 +27,7 @@ class OSVScanner(Scanner):
                     "scan",
                     "source",
                     "--recursive",
-                    "--format=json",
+                    "--format=sarif",
                     "--no-resolve",
                     str(repo.resolve()),
                 ],
@@ -48,14 +48,12 @@ class OSVScanner(Scanner):
             raise ScannerError(f"OSV-Scanner failed with exit code {completed.returncode}")
 
         try:
-            data = json.loads(completed.stdout)
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise ScannerError("OSV-Scanner returned malformed JSON") from exc
-        if not isinstance(data, dict):
-            raise ScannerError("OSV-Scanner returned JSON that is not an object")
+            sarif = parse_sarif(completed.stdout)
+        except SarifError as exc:
+            raise ScannerError(f"OSV-Scanner returned invalid SARIF: {exc}") from exc
 
         return ScanResult(
-            raw_json=completed.stdout,
-            data=data,
+            raw_sarif=completed.stdout,
+            sarif=sarif,
             has_findings=completed.returncode == 1,
         )

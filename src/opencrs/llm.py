@@ -2,9 +2,23 @@
 
 from typing import Optional
 
+from langchain_openai import ChatOpenAI
 from openai import OpenAI
+from pydantic import SecretStr
 
 from opencrs.config import LLMConfig
+
+
+def create_chat_model(config: LLMConfig, *, timeout: float, max_tokens: int) -> ChatOpenAI:
+    """Create a tool-capable chat model using the existing provider configuration."""
+    return ChatOpenAI(
+        model=config.model,
+        api_key=SecretStr(config.api_key),
+        base_url=config.base_url,
+        timeout=timeout,
+        max_completion_tokens=max_tokens,
+        max_retries=0,
+    )
 
 
 class LLMClient:

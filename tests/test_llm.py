@@ -5,7 +5,7 @@ from unittest import mock
 import pytest
 
 from opencrs.config import LLMConfig
-from opencrs.llm import LLMClient
+from opencrs.llm import LLMClient, create_chat_model
 
 
 class TestLLMClient:
@@ -29,6 +29,17 @@ class TestLLMClient:
         """Test LLMClient initialization."""
         assert client.config == config
         assert client.client is not None
+
+    @mock.patch("opencrs.llm.ChatOpenAI")
+    def test_agent_model_reuses_provider_config(self, model: mock.Mock, config: LLMConfig) -> None:
+        create_chat_model(config, timeout=7, max_tokens=123)
+        kwargs = model.call_args.kwargs
+        assert kwargs["model"] == config.model
+        assert kwargs["base_url"] == config.base_url
+        assert kwargs["api_key"].get_secret_value() == config.api_key
+        assert kwargs["timeout"] == 7
+        assert kwargs["max_completion_tokens"] == 123
+        assert kwargs["max_retries"] == 0
 
     @mock.patch("opencrs.llm.OpenAI")
     def test_test_connectivity_success(self, mock_openai: mock.Mock) -> None:

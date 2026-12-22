@@ -16,10 +16,10 @@ class NoPackagesError(ScannerError):
 
 @dataclass(frozen=True)
 class ScanResult:
-    """A completed scan and its original JSON response."""
+    """A completed scan and its original SARIF response."""
 
-    raw_json: bytes
-    data: dict[str, Any]
+    raw_sarif: bytes
+    sarif: dict[str, Any]
     has_findings: bool
 
 
