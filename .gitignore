@@ -9,6 +9,7 @@ __pycache__/
 htmlcov/
 # Generated security reports
 /findings*.json
+/findings*.sarif
 .env
 .env.local
 *.log
